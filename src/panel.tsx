@@ -1,6 +1,6 @@
 // Orca right-sidebar Review Board panel (Chinese, high information scent).
-// Primary view shows ONLY「待我审查」and「进行中」.
-// 「已完成」is hidden by default and only shown when enabled in plugin settings.
+// Primary view shows ONLY"Needs review" and "In progress".
+// "Done" is hidden by default and only shown when enabled in plugin settings.
 import {
   atom,
   Badge,
@@ -113,7 +113,7 @@ async function fetchBoard(refresh: boolean): Promise<void> {
     applySnapshot(snap)
     if (refresh) set(notice, null)
   } catch (err) {
-    set(notice, { tone: 'danger', text: `刷新失败：${(err as Error).message}` })
+    set(notice, { tone: 'danger', text: `Refresh failed: ${(err as Error).message}` })
     set(loading, false)
   }
 }
@@ -126,10 +126,10 @@ async function handleComplete(id: string): Promise<void> {
     if (res.ok) {
       set(notice, null)
     } else {
-      set(notice, { tone: 'danger', text: res.message || '确认完成失败' })
+      set(notice, { tone: 'danger', text: res.message || 'Mark done failed' })
     }
   } catch (err) {
-    set(notice, { tone: 'danger', text: `确认完成失败：${(err as Error).message}` })
+    set(notice, { tone: 'danger', text: `Mark done failed: ${(err as Error).message}` })
   } finally {
     setBusy(id, false)
   }
@@ -143,10 +143,10 @@ async function handleReopen(id: string): Promise<void> {
     if (res.ok) {
       set(notice, null)
     } else {
-      set(notice, { tone: 'danger', text: res.message || '移回待审失败' })
+      set(notice, { tone: 'danger', text: res.message || 'Move back to review failed' })
     }
   } catch (err) {
-    set(notice, { tone: 'danger', text: `移回待审失败：${(err as Error).message}` })
+    set(notice, { tone: 'danger', text: `Move back to review failed: ${(err as Error).message}` })
   } finally {
     setBusy(id, false)
   }
@@ -162,7 +162,7 @@ async function handleOpen(id: string): Promise<void> {
       set(notice, null)
     }
   } catch (err) {
-    set(notice, { tone: 'danger', text: `打开工作区失败：${(err as Error).message}` })
+    set(notice, { tone: 'danger', text: `Open workspace failed: ${(err as Error).message}` })
   } finally {
     setBusy(id, false)
   }
@@ -185,11 +185,11 @@ async function handleToggleDetail(card: ReviewCard): Promise<void> {
   try {
     const res = await plugin.request('card.detail', { id: card.id })
     if (detailSeq === reqId && read(expandedId) === card.id) {
-      set(expandedText, res.ok ? res.text : res.error || card.replyPreview || '读取失败')
+      set(expandedText, res.ok ? res.text : res.error || card.replyPreview || 'Read failed')
     }
   } catch (err) {
     if (detailSeq === reqId && read(expandedId) === card.id) {
-      set(expandedText, `读取失败：${(err as Error).message}`)
+      set(expandedText, `Read failed: ${(err as Error).message}`)
     }
   } finally {
     if (detailSeq === reqId) {
@@ -210,10 +210,10 @@ async function handleSendReply(id: string): Promise<void> {
       set(replyDraft, '')
       set(notice, null)
     } else {
-      set(notice, { tone: 'danger', text: res.message || '发送回复失败' })
+      set(notice, { tone: 'danger', text: res.message || 'Send reply failed' })
     }
   } catch (err) {
-    set(notice, { tone: 'danger', text: `发送回复失败：${(err as Error).message}` })
+    set(notice, { tone: 'danger', text: `Send reply failed: ${(err as Error).message}` })
   } finally {
     setBusy(id, false)
   }
@@ -257,7 +257,7 @@ function ReviewCardView({
           {card.title}
         </Text>
         <Badge tone={card.needsDecision ? 'danger' : 'warning'}>
-          {card.needsDecision ? '需你拍板' : '待审查'}
+          {card.needsDecision ? 'Needs decision' : 'Needs review'}
         </Badge>
       </Row>
 
@@ -275,7 +275,7 @@ function ReviewCardView({
       {showLastReply && (isExpanded || card.replyPreview) ? (
         isExpanded ? (
           <Box direction="column" gap="xs" padding="xs" background="muted" radius="sm" maxHeight={260} scroll="y">
-            {detailLoading ? <Spinner label="读取完整回复" /> : <Markdown content={detail} />}
+            {detailLoading ? <Spinner label="Loading full reply" /> : <Markdown content={detail} />}
           </Box>
         ) : (
           <Text size="xs" muted>
@@ -294,7 +294,7 @@ function ReviewCardView({
             disabled={isBusy}
             onPress={() => handleComplete(card.id)}
           >
-            确认完成
+            Mark done
           </Button>
         ) : null}
         <Button
@@ -305,7 +305,7 @@ function ReviewCardView({
           disabled={isBusy}
           onPress={() => handleOpen(card.id)}
         >
-          {card.needsDecision ? '去处理' : '去查看'}
+          {card.needsDecision ? 'Handle' : 'Go to chat'}
         </Button>
         {card.kind === 'chat' ? (
           <Button
@@ -323,12 +323,12 @@ function ReviewCardView({
               }
             }}
           >
-            {isReplying ? '收起' : '回复'}
+            {isReplying ? 'Hide' : 'Reply'}
           </Button>
         ) : null}
         {showLastReply ? (
           <Button size="xs" variant="ghost" disabled={isBusy} onPress={() => handleToggleDetail(card)}>
-            {isExpanded ? '收起摘要' : '看全文'}
+            {isExpanded ? 'Collapse' : 'Full text'}
           </Button>
         ) : null}
       </Row>
@@ -337,9 +337,9 @@ function ReviewCardView({
         <Row gap="xs" align="center">
           <Box grow>
             <Input
-              label="快捷回复"
+              label="Quick reply"
               labelHidden
-              placeholder="输入回复，回车发送"
+              placeholder="Type a reply, Enter to send"
               value={draft}
               disabled={isBusy}
               onChange={(val) => set(replyDraft, val)}
@@ -353,7 +353,7 @@ function ReviewCardView({
             disabled={isBusy || !draft.trim()}
             onPress={() => handleSendReply(card.id)}
           >
-            发送
+            Send
           </Button>
         </Row>
       ) : null}
@@ -365,17 +365,17 @@ function WorkingCardView({ card }: { card: ReviewCard }) {
   const isBusy = Boolean(read(busyIds)[card.id])
   const reviewerTag = card.delegatedReviewerName
     ? card.delegatedReviewerName.length <= 8
-      ? `交 ${card.delegatedReviewerName} 审`
-      : '交上游主控审'
+      ? `${card.delegatedReviewerName} reviews`
+      : 'Upstream coordinator reviews'
     : null
   const statusLabel =
     card.activeChildCount > 0 && card.rawState !== 'working'
-      ? `等 ${card.activeChildCount} 个子任务`
+      ? `Waiting on ${card.activeChildCount} child tasks`
       : card.waitingForChildren && card.rawState !== 'working'
-        ? '子任务收尾中'
+        ? 'Child tasks finishing'
         : card.activeChildCount > 0
-          ? `进行中 / ${card.activeChildCount} 子任务`
-          : reviewerTag ?? '进行中'
+          ? `In progress / ${card.activeChildCount} child tasks`
+          : reviewerTag ?? 'In progress'
   return (
     <Box direction="column" gap="xs" padding="sm" border radius="md" background="muted">
       <Row justify="between" align="center" gap="xs">
@@ -391,7 +391,7 @@ function WorkingCardView({ card }: { card: ReviewCard }) {
           {card.updatedAt > 0 ? <RelativeTime at={card.updatedAt} muted /> : null}
         </Text>
         <Button size="xs" variant="ghost" icon="open-external" disabled={isBusy} onPress={() => handleOpen(card.id)}>
-          去查看
+          Go to chat
         </Button>
       </Row>
     </Box>
@@ -408,8 +408,8 @@ export default function Panel() {
     return (
       <Stack gap="md">
         <Row gap="sm" align="center">
-          <Spinner label="加载审查看板" />
-          <Text muted>正在同步各工作区对话...</Text>
+          <Spinner label="Loading Review Board" />
+          <Text muted>Syncing conversations across workspaces...</Text>
         </Row>
       </Stack>
     )
@@ -432,16 +432,16 @@ export default function Panel() {
   }
 
   const wsOptions = [
-    { value: ALL_WORKSPACES, label: `全部工作区（待审 ${data.counts.review} / 运行 ${data.counts.working}）` },
+    { value: ALL_WORKSPACES, label: `All workspaces (review ${data.counts.review} / running ${data.counts.working})` },
     {
       value: FOCUSED_WORKSPACE,
-      label: data.focusedWorkspace ? `跟随当前工作区：${data.focusedWorkspace}` : '跟随当前工作区'
+      label: data.focusedWorkspace ? `Follow current workspace: ${data.focusedWorkspace}` : 'Follow current workspace'
     },
     ...data.workspaces.map((w) => {
       const stats: string[] = []
-      if (w.reviewCount > 0) stats.push(`待审 ${w.reviewCount}`)
-      if (w.workingCount > 0) stats.push(`运行 ${w.workingCount}`)
-      const suffix = stats.length > 0 ? `（${stats.join(' / ')}）` : ''
+      if (w.reviewCount > 0) stats.push(`review ${w.reviewCount}`)
+      if (w.workingCount > 0) stats.push(`running ${w.workingCount}`)
+      const suffix = stats.length > 0 ? ` (${stats.join(' / ')})` : ''
       return { value: w.name, label: `${w.name}${suffix}` }
     })
   ]
@@ -467,14 +467,14 @@ export default function Panel() {
     <Stack gap="md">
       <Row justify="between" align="center" gap="xs">
         <Row gap="xs" align="center" wrap>
-          <Heading level={2}>审查看板</Heading>
-          <Badge tone={reviewCards.length > 0 ? 'warning' : 'success'}>待审 {reviewCards.length}</Badge>
-          {workingCards.length > 0 ? <Badge tone="accent">进行中 {workingCards.length}</Badge> : null}
+          <Heading level={2}>Review Board</Heading>
+          <Badge tone={reviewCards.length > 0 ? 'warning' : 'success'}>Review {reviewCards.length}</Badge>
+          {workingCards.length > 0 ? <Badge tone="accent">In progress {workingCards.length}</Badge> : null}
         </Row>
         <IconButton
           icon="refresh"
-          label="刷新看板"
-          tooltip="立即重新同步对话状态"
+          label="Refresh board"
+          tooltip="Resync conversation status now"
           size="xs"
           variant="ghost"
           onPress={() => fetchBoard(true)}
@@ -482,7 +482,7 @@ export default function Panel() {
       </Row>
 
       <Select
-        label="筛选工作区"
+        label="Filter workspace"
         labelHidden
         value={validFilter}
         options={wsOptions}
@@ -493,7 +493,7 @@ export default function Panel() {
       />
 
       {data.error ? (
-        <Callout tone="danger" title="同步受阻" icon="error">
+        <Callout tone="danger" title="Sync blocked" icon="error">
           <Text size="xs">{data.error}</Text>
         </Callout>
       ) : null}
@@ -502,32 +502,32 @@ export default function Panel() {
         <Callout tone={msg.tone} icon={msg.tone === 'danger' ? 'error' : msg.tone === 'success' ? 'check' : 'info'}>
           <Row justify="between" align="center" gap="xs">
             <Text size="xs">{msg.text}</Text>
-            <IconButton icon="close" label="关闭提示" size="xs" variant="ghost" onPress={() => set(notice, null)} />
+            <IconButton icon="close" label="Dismiss" size="xs" variant="ghost" onPress={() => set(notice, null)} />
           </Row>
         </Callout>
       ) : null}
 
       <Stack gap="sm">
         <Row justify="between" align="center">
-          <Heading level={3}>待我审查</Heading>
+          <Heading level={3}>Needs review</Heading>
           <Text size="xs" muted>
-            {reviewCards.length} 条
+            {reviewCards.length}
           </Text>
         </Row>
 
         {reviewCards.length === 0 ? (
           <EmptyState
             icon="check"
-            title={effectiveWorkspace ? `「${effectiveWorkspace}」暂无待审查` : '暂无待审查对话'}
+            title={effectiveWorkspace ? `"${effectiveWorkspace}" has nothing to review` : 'Nothing to review'}
             description={
               effectiveWorkspace && data.counts.review > 0
-                ? `其他工作区还有 ${data.counts.review} 条待审查对话。`
-                : '助手回复后会自动停在这里，直到你回复或手动点「确认完成」。'
+                ? `${data.counts.review} conversations need review in other workspaces.`
+                : 'Conversations land here after the assistant replies, until you reply or click "Mark done".'
             }
           >
             {effectiveWorkspace && data.counts.review > 0 ? (
               <Button size="xs" variant="outline" onPress={() => set(workspaceFilter, ALL_WORKSPACES)}>
-                {`查看全部工作区（${data.counts.review}）`}
+                {`View all workspaces (${data.counts.review})`}
               </Button>
             ) : null}
           </EmptyState>
@@ -544,15 +544,15 @@ export default function Panel() {
 
       <Stack gap="sm">
         <Row justify="between" align="center">
-          <Heading level={3}>进行中</Heading>
+          <Heading level={3}>In progress</Heading>
           <Text size="xs" muted>
-            {workingCards.length} 条
+            {workingCards.length}
           </Text>
         </Row>
 
         {workingCards.length === 0 ? (
           <Text size="xs" muted>
-            当前没有正在运行的对话。
+            No conversations are running.
           </Text>
         ) : (
           <Stack gap="xs">
@@ -566,10 +566,10 @@ export default function Panel() {
       {data.settings.showCompleted ? (
         <Stack gap="xs">
           <Separator />
-          <Collapsible title={`已完成（${doneCards.length}）`} defaultOpen={false}>
+          <Collapsible title={`Done (${doneCards.length})`} defaultOpen={false}>
             {doneCards.length === 0 ? (
               <Text size="xs" muted>
-                暂无已确认完成的对话。
+                No conversations marked done yet.
               </Text>
             ) : (
               <Stack gap="xs">
@@ -586,7 +586,7 @@ export default function Panel() {
                         </Text>
                       </Stack>
                       <Button size="xs" variant="ghost" disabled={isBusy} onPress={() => handleReopen(card.id)}>
-                        移回待审
+                        Move back to review
                       </Button>
                     </Row>
                   )

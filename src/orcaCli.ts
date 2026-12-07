@@ -70,7 +70,7 @@ function runOrcaJson(
             const parsed = JSON.parse(stdout) as { ok?: boolean; result?: unknown; error?: { message?: string } }
             if (parsed && typeof parsed === 'object') {
               if (parsed.ok === false) {
-                resolve({ ok: false, error: parsed.error?.message || stderr.trim() || 'Orca 命令执行失败' })
+                resolve({ ok: false, error: parsed.error?.message || stderr.trim() || 'Orca command failed' })
                 return
               }
               resolve({ ok: true, result: parsed.result })
@@ -81,7 +81,7 @@ function runOrcaJson(
           }
         }
         if (err) {
-          resolve({ ok: false, error: stderr.trim() || err.message || '无法连接 Orca 运行时' })
+          resolve({ ok: false, error: stderr.trim() || err.message || 'Cannot reach the Orca runtime' })
           return
         }
         resolve({ ok: true, result: null })
@@ -1069,7 +1069,7 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
     options?: FocusNativeChatOptions
   ): Promise<{ ok: boolean; via?: 'tab' | 'sidebar'; error?: string }> {
     const clean = title.trim()
-    if (!clean) return { ok: false, error: '对话标题为空' }
+    if (!clean) return { ok: false, error: 'Conversation title is empty' }
 
     const rawQueries =
       clean.length > 14
@@ -1101,7 +1101,7 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
         tmpdir()
       )
       if (!snap.ok) {
-        return { ok: false, error: snap.error || '无法读取 Orca 窗口元素' }
+        return { ok: false, error: snap.error || 'Cannot read Orca window elements' }
       }
       const treeText = (snap.result as { snapshot?: { treeText?: string } } | null)?.snapshot?.treeText || ''
       const hits = findChatElementsInTree(treeText, clean)
@@ -1121,13 +1121,13 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
         ]
         let clicked = await runOrcaJson(clickArgs, 8000, tmpdir())
         if (!clicked.ok && shouldRetryClickWithRestoreWindow(clicked.error)) {
-          // Explicit user click on 「去查看」 inside Orca: retry once with `--restore-window` when long title ends in `…`.
+          // Explicit user click on "Go to chat" inside Orca: retry once with `--restore-window` when long title ends in `…`.
           clicked = await runOrcaJson([...clickArgs, '--restore-window'], 8000, tmpdir())
         }
         if (clicked.ok) {
           return { ok: true, via: hit.via }
         }
-        lastClickError = clicked.error || '点击目标对话标签失败'
+        lastClickError = clicked.error || 'Failed to click the conversation tab'
         if (shouldFallbackToNextClickCandidate(clicked.error)) {
           // Offscreen/unpainted virtualized element (`no clickable frame`): try remaining candidates or next retry snapshot.
           retryOnNextAttempt = true
@@ -1137,7 +1137,7 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
       }
       if (!retryOnNextAttempt) break
     }
-    return { ok: false, error: lastClickError || '未在当前窗口找到对应对话标签' }
+    return { ok: false, error: lastClickError || 'Conversation tab not found in the current window' }
   }
 
   async function probeLaunchDelegation(
@@ -1172,8 +1172,8 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
         runOrcaJson(['orchestration', 'worker-list', '--limit', '100', '--full', '--json']),
         runOrcaJson(['orchestration', 'run-list', '--full', '--json'])
       ])
-      if (!listRes.ok) throw new Error(listRes.error || '读取对话列表失败')
-      if (!psRes.ok) throw new Error(psRes.error || '读取后台子任务状态失败')
+      if (!listRes.ok) throw new Error(listRes.error || 'Failed to read conversation list')
+      if (!psRes.ok) throw new Error(psRes.error || 'Failed to read background task status')
 
       // If `--limit 100 --full` fails transiently (e.g. oversized bodies), fall back gracefully to smaller pages.
       let inboxRes = inboxResInitial
@@ -1197,10 +1197,10 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
           agent: row.agent || 'agent',
           rawState: normalizeState(row.state),
           worktreeId: row.worktreeId || '',
-          workspace: row.workspace || '未分组工作区',
+          workspace: row.workspace || 'Ungrouped workspace',
           repo: row.repo || '',
           paneKey: row.paneKey || '',
-          title: (row.title || '').trim() || row.workspace || '未命名对话',
+          title: (row.title || '').trim() || row.workspace || 'Untitled conversation',
           lastAssistantMessage: (row.lastAssistantMessage || '').trim(),
           updatedAt,
           activeChildCount: 0,
@@ -1272,18 +1272,18 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
     async focusBotChat(botName: string, sessionId: string): Promise<{ ok: boolean; error?: string }> {
       const bot = botName.trim()
       const bareId = sessionId.replace(/^chat:/, '').replace(/^orca_session_id:/, '').trim()
-      if (!bot || !bareId) return { ok: false, error: '缺少 bot 名称或会话编号' }
+      if (!bot || !bareId) return { ok: false, error: 'Missing bot name or session id' }
       const res = await runOrcaJson(
         ['bot', 'chats', 'open', `--chat=${bareId}`, `--bot=${bot}`, '--focus', '--json'],
         10000,
         tmpdir()
       )
       if (!res.ok) {
-        return { ok: false, error: res.error || '打开 bot 对话失败' }
+        return { ok: false, error: res.error || 'Failed to open bot chat' }
       }
       const focused = (res.result as { focused?: boolean } | null)?.focused
       if (focused === false) {
-        return { ok: false, error: 'bot 对话已打开但未获得焦点' }
+        return { ok: false, error: 'Bot chat opened but did not get focus' }
       }
       return { ok: true }
     },
@@ -1316,7 +1316,7 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
         if (jumped.ok) return { ok: true }
       }
       if (!session.worktreeId) {
-        return { ok: false, message: `请在左侧栏点击工作区「${session.workspace}」中的「${session.title}」` }
+        return { ok: false, message: `In the left sidebar, open "${session.title}" in workspace "${session.workspace}"` }
       }
       const wtSelector = /^(?:folder:|id:|identity:|name:|path:)/.test(session.worktreeId)
         ? session.worktreeId
@@ -1325,36 +1325,36 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
       if (!act.ok) {
         return {
           ok: false,
-          message: `未能自动切到该标签，请在左侧栏打开「${session.workspace}」中的「${session.title}」`
+          message: `Could not switch to the tab automatically. Open "${session.title}" in "${session.workspace}" from the left sidebar`
         }
       }
       if (session.kind === 'chat') {
         const jumped = await tryClickNativeChat(session.title, { initialDelayMs: 180 })
         if (jumped.ok) return { ok: true }
       }
-      return { ok: true, message: `已打开工作区「${session.workspace}」，点击「${session.title}」即可` }
+      return { ok: true, message: `Opened workspace "${session.workspace}". Click "${session.title}"` }
     },
 
     async sendReply(session: LiveSession, text: string): Promise<{ ok: boolean; message?: string }> {
       const body = text.trim()
-      if (!body) return { ok: false, message: '请输入回复内容' }
+      if (!body) return { ok: false, message: 'Enter a reply' }
       if (session.kind !== 'chat') {
-        return { ok: false, message: '终端类智能体请点击「去查看」后在终端中回复' }
+        return { ok: false, message: 'For terminal agents, click "Go to chat" and reply in the terminal' }
       }
       const res = await runOrcaJson(
         ['agent', 'send', '--json', '--id', formatSessionRef(session.id), `--text=${body}`],
         20000
       )
       if (!res.ok) {
-        return { ok: false, message: res.error || '发送回复失败' }
+        return { ok: false, message: res.error || 'Send reply failed' }
       }
-      return { ok: true, message: '已发送回复，状态已切回进行中' }
+      return { ok: true, message: 'Reply sent; status is back to In progress' }
     },
 
     async readLatestReply(sessionId: string): Promise<{ ok: boolean; text: string; error?: string }> {
       const res = await runOrcaJson(['agent', 'read', '--json', '--id', formatSessionRef(sessionId), '--limit', '100'])
       if (!res.ok) {
-        return { ok: false, text: '', error: res.error || '读取对话记录失败' }
+        return { ok: false, text: '', error: res.error || 'Failed to read conversation history' }
       }
       const entries = ((res.result as { entries?: { kind?: string; role?: string; text?: string }[] } | null)?.entries ?? [])
       for (let i = entries.length - 1; i >= 0; i -= 1) {
@@ -1366,13 +1366,13 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
           if (full.length > maxChars) {
             return {
               ok: true,
-              text: `${full.slice(0, maxChars).trimEnd()}\n\n...（完整回复较长，请点击「去查看」回到原对话阅读全文）`
+              text: `${full.slice(0, maxChars).trimEnd()}\n\n...(reply truncated; click "Go to chat" to read the full text)`
             }
           }
           return { ok: true, text: full }
         }
       }
-      return { ok: true, text: '暂未读到助手正文回复。' }
+      return { ok: true, text: 'No assistant reply found yet.' }
     }
   }
 }

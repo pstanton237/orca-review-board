@@ -1,9 +1,9 @@
 {
   "manifestVersion": 2,
   "id": "review-board",
-  "name": "对话审查看板",
+  "name": "Review Board",
   "version": "0.1.0",
-  "description": "把助手已回复的对话留在「待我审查」中间态，直到你回复或手动确认完成；支持按工作区筛选、快捷回复与底栏提醒，已完成模块默认隐藏。",
+  "description": "Keeps conversations the assistant has replied to in a 'Needs review' state until you reply or mark them done. Filter by workspace, quick reply, status bar badge; the Done section is hidden by default.",
   "license": "MIT",
   "repository": "https://github.com/ahang008/orca-review-board",
   "engines": {
@@ -16,7 +16,7 @@
     "panels": [
       {
         "id": "review-board",
-        "title": "审查看板",
+        "title": "Review Board",
         "icon": "bell",
         "entry": "src/panel.tsx",
         "ui": "components"
@@ -33,12 +33,12 @@
     "commands": [
       {
         "id": "toggle-sidebar",
-        "title": "对话审查看板：打开或收起右侧栏",
+        "title": "Review Board: Toggle right sidebar",
         "action": "sidebar.right.toggle"
       },
       {
         "id": "refresh",
-        "title": "对话审查看板：立即刷新"
+        "title": "Review Board: Refresh now"
       }
     ],
     "keybindings": [
@@ -50,18 +50,18 @@
     "statusBarItems": [
       {
         "id": "review-badge",
-        "text": "审查看板",
+        "text": "Review Board",
         "icon": "bell",
         "tone": "neutral",
-        "tooltip": "点击打开或收起对话审查看板",
+        "tooltip": "Click to toggle the Review Board",
         "command": "toggle-sidebar"
       }
     ],
     "settings": [
       {
         "key": "workspaceScope",
-        "title": "默认工作区范围",
-        "description": "看板打开时默认查看全部工作区，还是只跟随当前所在的工作区。",
+        "title": "Default workspace scope",
+        "description": "Show all workspaces when the board opens, or follow only the current workspace.",
         "type": "string",
         "default": "all",
         "enum": [
@@ -69,45 +69,45 @@
           "focused"
         ],
         "enumLabels": [
-          "全部工作区",
-          "仅当前工作区"
+          "All workspaces",
+          "Current workspace only"
         ]
       },
       {
         "key": "showCompleted",
-        "title": "显示「已完成」模块",
-        "description": "默认隐藏已完成对话，只保留「待我审查」和「进行中」；开启后会在面板底部展示可折叠的已完成列表。",
+        "title": "Show the 'Done' section",
+        "description": "Done conversations are hidden by default, leaving only 'Needs review' and 'In progress'. When on, a collapsible Done list appears at the bottom of the panel.",
         "type": "boolean",
         "default": false
       },
       {
         "key": "showLastReply",
-        "title": "显示助手最后回复摘要",
-        "description": "在「待我审查」卡片中直接展示助手最后一条回复的前几行，方便快速审查。",
+        "title": "Show the assistant's last reply preview",
+        "description": "Show the first lines of the assistant's last reply on 'Needs review' cards for quick review.",
         "type": "boolean",
         "default": true
       },
       {
         "key": "notifyOnReviewReady",
-        "title": "进入待审查时桌面提醒",
-        "description": "当有对话回复完毕并自动进入「待我审查」时，弹出系统桌面通知。",
+        "title": "Desktop notification when review is ready",
+        "description": "Show a desktop notification when a conversation finishes replying and moves to 'Needs review'.",
         "type": "boolean",
         "default": false
       },
       {
         "key": "seedExistingDoneOnFirstRun",
-        "title": "首次启用时将历史静默对话归为已完成",
-        "description": "避免首次打开看板时被大量历史旧对话刷屏；之后只要这些对话有新回复，仍会自动进入「待我审查」。",
+        "title": "Mark existing idle conversations as done on first run",
+        "description": "Avoids flooding the board with old conversations on first open. If they get a new reply later, they still move to 'Needs review'.",
         "type": "boolean",
         "default": true
       },
       {
         "key": "hiddenWorkspaces",
-        "title": "忽略的工作区名称",
-        "description": "不想在审查看板里跟踪的工作区名称，多个名称用英文逗号或中文逗号隔开（例如：归档项目, 临时草稿）。",
+        "title": "Ignored workspace names",
+        "description": "Workspace names to exclude from the board, separated by commas (e.g. archive, scratch).",
         "type": "string",
         "default": "",
-        "placeholder": "例如：归档项目, 临时草稿"
+        "placeholder": "e.g. archive, scratch"
       }
     ]
   },

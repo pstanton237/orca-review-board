@@ -102,31 +102,31 @@ export default function activate(orca: OrcaWorkerApi): void {
   async function updateStatusBar(counts: { review: number; working: number }): Promise<void> {
     try {
       if (counts.review > 0) {
-        const suffix = counts.working > 0 ? ` / 进行中 ${counts.working}` : ''
+        const suffix = counts.working > 0 ? ` / In progress ${counts.working}` : ''
         await orca.host.call('statusBar.update', {
           id: 'review-badge',
-          text: `待审查 ${counts.review}${suffix}`,
+          text: `Review ${counts.review}${suffix}`,
           icon: 'bell',
           tone: 'warning',
-          tooltip: `有 ${counts.review} 条对话等待你审查，点击打开审查看板`,
+          tooltip: `${counts.review} conversations need your review. Click to open the Review Board`,
           visible: true
         })
       } else if (counts.working > 0) {
         await orca.host.call('statusBar.update', {
           id: 'review-badge',
-          text: `进行中 ${counts.working}`,
+          text: `In progress ${counts.working}`,
           icon: 'activity',
           tone: 'accent',
-          tooltip: `有 ${counts.working} 条对话正在运行，点击打开审查看板`,
+          tooltip: `${counts.working} conversations running. Click to open the Review Board`,
           visible: true
         })
       } else {
         await orca.host.call('statusBar.update', {
           id: 'review-badge',
-          text: '审查看板',
+          text: 'Review Board',
           icon: 'check',
           tone: 'success',
-          tooltip: '当前没有待审查对话，点击打开审查看板',
+          tooltip: 'Nothing to review. Click to open the Review Board',
           visible: true
         })
       }
@@ -171,7 +171,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       lastError = null
     } catch (err) {
       fetchFailed = true
-      lastError = (err as Error).message || '读取 Orca 会话列表失败'
+      lastError = (err as Error).message || 'Failed to read Orca session list'
       orca.log(`listSessions failed: ${lastError}`)
     }
 
@@ -197,18 +197,18 @@ export default function activate(orca: OrcaWorkerApi): void {
         const one = visibleNew[0]
         void orca.host
           .call('notifications.show', {
-            title: `待你审查：${one.title}`,
-            body: `工作区「${one.workspace}」已回复，等待你确认。`
+            title: `Needs your review: ${one.title}`,
+            body: `Workspace "${one.workspace}" replied and is waiting for you.`
           })
           .catch(() => undefined)
       } else if (visibleNew.length > 1) {
         void orca.host
           .call('notifications.show', {
-            title: `有 ${visibleNew.length} 条新回复待你审查`,
+            title: `${visibleNew.length} new replies need your review`,
             body: visibleNew
               .slice(0, 3)
               .map((s) => s.title)
-              .join('、')
+              .join(', ')
           })
           .catch(() => undefined)
       }
@@ -262,14 +262,14 @@ export default function activate(orca: OrcaWorkerApi): void {
     serial(async () => {
       if (refreshedAt === 0) await refreshInternal(false)
       const session = liveSessions.find((s) => s.id === id)
-      if (!session) return { ok: false, message: '该对话已关闭或不存在' }
+      if (!session) return { ok: false, message: 'This conversation is closed or no longer exists' }
       if (session.rawState === 'blocked' || session.rawState === 'waiting') {
-        return { ok: false, message: '该对话正在等你拍板处理，请先点「去查看」回复或放行' }
+        return { ok: false, message: 'This conversation is waiting for your decision. Click "Go to chat" to reply or approve first' }
       }
       const nextStore = markCardDone(await loadStore(), session, Date.now())
       await orca.storage.set(STORE_KEY, nextStore as unknown as Record<string, never>)
       const snapshot = await publish(nextStore)
-      return { ok: true, message: '已确认完成', snapshot }
+      return { ok: true, message: 'Marked done', snapshot }
     })
   )
 
@@ -277,11 +277,11 @@ export default function activate(orca: OrcaWorkerApi): void {
     serial(async () => {
       if (refreshedAt === 0) await refreshInternal(false)
       const session = liveSessions.find((s) => s.id === id)
-      if (!session) return { ok: false, message: '该对话已关闭或不存在' }
+      if (!session) return { ok: false, message: 'This conversation is closed or no longer exists' }
       const nextStore = reopenCardToReview(await loadStore(), session, Date.now())
       await orca.storage.set(STORE_KEY, nextStore as unknown as Record<string, never>)
       const snapshot = await publish(nextStore)
-      return { ok: true, message: '已移回待我审查', snapshot }
+      return { ok: true, message: 'Moved back to Needs review', snapshot }
     })
   )
 
@@ -289,7 +289,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('card.open', async ({ id }): Promise<ActionResult> => {
     if (refreshedAt === 0) await serial(() => refreshInternal(false))
     const session = liveSessions.find((s) => s.id === id)
-    if (!session) return { ok: false, message: '该对话已关闭或不存在' }
+    if (!session) return { ok: false, message: 'This conversation is closed or no longer exists' }
     // Never auto-complete on open: card stays in Review until user replies or confirms done.
     if (session.botName) {
       const botFocused = await cli.focusBotChat(session.botName, session.id)
@@ -340,7 +340,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (openedWorkspace) {
       return {
         ok: true,
-        message: `已切到工作区「${session.workspace}」，点击「${session.title}」即可继续`
+        message: `Switched to workspace "${session.workspace}". Click "${session.title}" to continue`
       }
     }
     return cli.focusSession(session)
@@ -350,7 +350,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     serial(async () => {
       if (refreshedAt === 0) await refreshInternal(false)
       const original = liveSessions.find((s) => s.id === id)
-      if (!original) return { ok: false, message: '该对话已关闭或不存在' }
+      if (!original) return { ok: false, message: 'This conversation is closed or no longer exists' }
       const sent = await cli.sendReply(original, text)
       if (!sent.ok) return sent
       const now = Date.now()
@@ -383,7 +383,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.commands.register('refresh', async () => {
     const snap = await serial(() => refreshInternal(true))
-    return `待审查 ${snap.counts.review}，进行中 ${snap.counts.working}`
+    return `Review ${snap.counts.review}, in progress ${snap.counts.working}`
   })
 
   const subAgent = orca.events.on('agent.status.changed', () => {
@@ -392,7 +392,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   const subWs = orca.events.on('workspace.changed', (ev) => {
     focusedWorkspace = ev.context?.displayName || null
-    // Publish immediately so "跟随当前工作区" updates without waiting for CLI refresh.
+    // Publish immediately so "Follow current workspace" updates without waiting for CLI refresh.
     if (refreshedAt > 0) {
       void serial(async () => publish(await loadStore()))
     }

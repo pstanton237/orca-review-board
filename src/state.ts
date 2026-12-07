@@ -1,7 +1,7 @@
 // Pure state machine for the three-state review board:
-// working (进行中, including coordinators still waiting on live child workers/subagents)
-// -> review (待我审查, persistent intermediate state only after ALL background work finishes)
-// -> done (已完成, explicit manual sign-off).
+// working (In progress, including coordinators still waiting on live child workers/subagents)
+// -> review (Needs review, persistent intermediate state only after ALL background work finishes)
+// -> done (Done, explicit manual sign-off).
 import type { LiveSession, RawAgentState, ReviewBucket, ReviewCard, WorkspaceOption } from './protocol'
 
 export interface StoredSessionRecord {
@@ -76,8 +76,8 @@ export function hashText(text: string): string {
 
 export function compactReply(text: string, maxLen = 140): string {
   const cleaned = (text || '')
-    .replace(/```[\s\S]*?```/g, ' [代码段] ')
-    .replace(/```[\s\S]*$/g, ' [代码段] ')
+    .replace(/```[\s\S]*?```/g, ' [code] ')
+    .replace(/```[\s\S]*$/g, ' [code] ')
     // Linear-time markdown link stripping (angle-bracket paths, nested parens, and truncated unclosed links).
     .replace(/\[([^\]]+)\]\(<[^>\n]+>\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)/g, '$1')
@@ -349,7 +349,7 @@ export function isAgentReviewedTurn(
  * 3. `blocked` / `waiting` ALWAYS enters `review` (needs human decision immediately).
  * 4. Dispatched workers and agent/Bot-delegated turns report back to their Bot or upstream coordinator
  *    rather than cluttering the user's `review` queue; direct human turns on the same session still enter `review`.
- * 5. `done` human-owned sessions and top-level Bots stay in `review` until the user explicitly clicks「确认完成」.
+ * 5. `done` human-owned sessions and top-level Bots stay in `review` until the user explicitly clicks "Mark done".
  * 6. Viewing/focusing a session NEVER clears `review`.
  */
 export function reconcileSessions(
@@ -812,7 +812,7 @@ export function buildCards(
       workspace: s.workspace,
       repo: s.repo,
       paneKey: s.paneKey,
-      title: s.title || s.workspace || '未命名对话',
+      title: s.title || s.workspace || 'Untitled conversation',
       replyPreview: compactReply(s.lastAssistantMessage),
       updatedAt: s.updatedAt,
       reviewSinceAt: rec?.reviewSinceAt ?? null,
