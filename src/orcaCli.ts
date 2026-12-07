@@ -1187,11 +1187,15 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
       const rows = ((listRes.result as { agents?: RawAgentRow[] } | null)?.agents ?? []) as RawAgentRow[]
       const sessions: LiveSession[] = []
       const liveIds = new Set<string>()
+      // One session can be open in several panes; `agent list` then returns one row per pane. Keep the newest.
+      const indexById = new Map<string, number>()
       for (const row of rows) {
         if (!row.orcaSessionId) continue
         const updatedAt = typeof row.updatedAt === 'number' && Number.isFinite(row.updatedAt) ? row.updatedAt : 0
+        const prev = indexById.get(row.orcaSessionId)
+        if (prev !== undefined && sessions[prev].updatedAt >= updatedAt) continue
         liveIds.add(bareSessionId(row.orcaSessionId))
-        sessions.push({
+        const session: LiveSession = {
           id: row.orcaSessionId,
           kind: row.kind === 'terminal' ? 'terminal' : 'chat',
           agent: row.agent || 'agent',
@@ -1205,7 +1209,13 @@ export function createOrcaCliAdapter(): OrcaCliAdapter {
           updatedAt,
           activeChildCount: 0,
           hasLiveParent: false
-        })
+        }
+        if (prev === undefined) {
+          indexById.set(row.orcaSessionId, sessions.length)
+          sessions.push(session)
+        } else {
+          sessions[prev] = session
+        }
       }
 
       // Prune stale cache entries for closed sessions.
