@@ -49,6 +49,8 @@ export interface LiveSession {
   lastIncomingDelegationAt?: number
   /** Display name of the live Bot or upstream coordinator reviewing this session's delegated turn. */
   delegatedReviewerName?: string
+  /** The last turn only answered a background notice after the session had nothing left running (see turnSignal.ts). */
+  quietTurn?: boolean
 }
 
 export interface ReviewCard {

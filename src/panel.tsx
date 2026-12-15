@@ -370,11 +370,11 @@ function WorkingCardView({ card }: { card: ReviewCard }) {
     : null
   const statusLabel =
     card.activeChildCount > 0 && card.rawState !== 'working'
-      ? `Waiting on ${card.activeChildCount} child tasks`
+      ? `Waiting on ${card.activeChildCount} tasks`
       : card.waitingForChildren && card.rawState !== 'working'
-        ? 'Child tasks finishing'
+        ? 'Tasks finishing'
         : card.activeChildCount > 0
-          ? `In progress / ${card.activeChildCount} child tasks`
+          ? `In progress / ${card.activeChildCount} tasks`
           : reviewerTag ?? 'In progress'
   return (
     <Box direction="column" gap="xs" padding="sm" border radius="md" background="muted">

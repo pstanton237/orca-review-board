@@ -21,6 +21,7 @@ import {
   reconcileSessions,
   reopenCardToReview
 } from './state'
+import { applyTurnSignal, type TurnSignal } from './turnSignal'
 
 function session(overrides: Partial<LiveSession> = {}): LiveSession {
   return {
@@ -1583,5 +1584,84 @@ describe('review state machine', () => {
     assert.equal(swParsed?.fromStructWorkerHandle, 'structworker_80000001-aaaa-4aaa-8aaa-000000000003')
     const dispParsed = parseInterAgentPrompt('──── From: DISPATCH (dispatch:ctx_sub_latest) (handoff) ──── hi')
     assert.equal(dispParsed?.fromDispatchHandle, 'dispatch:ctx_sub_latest')
+  })
+})
+
+describe('Pi turn signal', () => {
+  const opts = (now: number) => ({ now, seedExistingDoneOnFirstRun: true })
+  const signal = (origin: string, pendingAtEnd: number | null, prevPendingAtEnd: number | null, endedAt: number): TurnSignal => ({
+    origin,
+    pendingAtEnd,
+    prevPendingAtEnd,
+    endedAt
+  })
+  const notice = 'custom:background-completion-batch'
+  // Seeds one session as an established card, then runs a turn: working, then done with the given signal.
+  function turn(store: ReturnType<typeof emptyStore>, reply: string, at: number, sig: TurnSignal | null) {
+    const working = reconcileSessions(store, [session({ rawState: 'working', updatedAt: at - 10 })], opts(at - 10)).store
+    const done = session({ rawState: 'done', lastAssistantMessage: reply, updatedAt: at })
+    return reconcileSessions(working, [applyTurnSignal(done, sig)], opts(at + 1))
+  }
+  function seeded(): ReturnType<typeof emptyStore> {
+    const first = reconcileSessions(emptyStore(), [session({ updatedAt: 100 })], opts(200)).store
+    return turn(first, 'answer to the user', 1_000, signal('user', 0, 0, 1_000)).store
+  }
+
+  test('interim progress turns stay in progress until the turn that ends the waiting', () => {
+    let store = turn(seeded(), 'started 2 measurements', 10_000, signal('user', 2, 0, 10_000)).store
+    assert.equal(store.records['sess-1'].bucket, 'working')
+    store = turn(store, '**In progress** first measurement done', 20_000, signal(notice, 1, 2, 20_000)).store
+    assert.equal(store.records['sess-1'].bucket, 'working')
+    const final = turn(store, '**Result** both measurements done', 30_000, signal(notice, 0, 1, 30_000))
+    assert.equal(final.store.records['sess-1'].bucket, 'review')
+    assert.equal(final.newlyInReview.length, 1)
+  })
+
+  test('a late notice after the work already ended keeps a done card done', () => {
+    const done = markCardDone(seeded(), session({ updatedAt: 1_000 }), 2_000)
+    const res = turn(done, 'late notice, nothing to do', 50_000, signal(notice, 0, 0, 50_000))
+    assert.equal(res.store.records['sess-1'].bucket, 'done')
+    assert.equal(res.newlyInReview.length, 0)
+    const later = reconcileSessions(res.store, [applyTurnSignal(session({ lastAssistantMessage: 'late notice, nothing to do', updatedAt: 50_000 }), signal(notice, 0, 0, 50_000))], opts(60_000))
+    assert.equal(later.store.records['sess-1'].bucket, 'done')
+  })
+
+  test('a late notice keeps an unread review card in review without moving its time', () => {
+    const store = seeded()
+    const since = store.records['sess-1'].reviewSinceAt
+    const res = turn(store, 'late notice, nothing to do', 50_000, signal(notice, 0, 0, 50_000))
+    assert.equal(res.store.records['sess-1'].bucket, 'review')
+    assert.equal(res.store.records['sess-1'].reviewSinceAt, since)
+  })
+
+  test('a notice turn that ends work started earlier is a final answer', () => {
+    const done = markCardDone(seeded(), session({ updatedAt: 1_000 }), 2_000)
+    const waiting = turn(done, 'waiting on 2 probes', 10_000, signal('user', 2, 0, 10_000)).store
+    const res = turn(waiting, 'verified both probes', 20_000, signal(notice, 0, 2, 20_000))
+    assert.equal(res.store.records['sess-1'].bucket, 'review')
+  })
+
+  test('review answers and peer messages are never quiet', () => {
+    for (const origin of ['custom:plannotator-ask', 'custom:telecom-message', 'user']) {
+      const done = markCardDone(seeded(), session({ updatedAt: 1_000 }), 2_000)
+      const res = turn(done, `reply to ${origin}`, 50_000, signal(origin, 0, 0, 50_000))
+      assert.equal(res.store.records['sess-1'].bucket, 'review', origin)
+    }
+  })
+
+  test('a request for the user surfaces even while tasks are pending or the turn is a late notice', () => {
+    const pending = turn(seeded(), '[[Needs you]] sign in first', 10_000, signal('user', 3, 0, 10_000))
+    assert.equal(pending.store.records['sess-1'].bucket, 'review')
+    const done = markCardDone(seeded(), session({ updatedAt: 1_000 }), 2_000)
+    const late = turn(done, '[[Decision]] keep or drop?', 50_000, signal(notice, 0, 0, 50_000))
+    assert.equal(late.store.records['sess-1'].bucket, 'review')
+  })
+
+  test('without a matching signal the board behaves as before', () => {
+    const done = markCardDone(seeded(), session({ updatedAt: 1_000 }), 2_000)
+    for (const sig of [null, signal(notice, null, 0, 50_000), signal(notice, 0, 0, 500_000)]) {
+      const res = turn(done, 'late notice, nothing to do', 50_000, sig)
+      assert.equal(res.store.records['sess-1'].bucket, 'review')
+    }
   })
 })

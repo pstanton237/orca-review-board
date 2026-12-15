@@ -12,6 +12,7 @@ import type {
   WorkspaceScopeSetting
 } from './protocol'
 import { createOrcaCliAdapter, type OrcaCliAdapter } from './orcaCli'
+import { applyTurnSignal, readTurnSignal } from './turnSignal'
 import {
   buildCards,
   isWorkspaceHidden,
@@ -29,11 +30,17 @@ const POLL_INTERVAL_MS = 15_000
 const DEBOUNCE_MS = 400
 
 let injectedAdapter: OrcaCliAdapter | null = null
+let turnSignalReader: typeof readTurnSignal = readTurnSignal
 let activeStop: (() => void) | null = null
 
 /** Test/check hook: inject a mock Orca CLI adapter so tests and `plugin check` never spawn real CLI processes. */
 export function __setCliAdapterForTests(adapter: OrcaCliAdapter | null): void {
   injectedAdapter = adapter
+}
+
+/** Test hook: replace the Pi turn-signal reader so tests never read the real home directory. */
+export function __setTurnSignalReaderForTests(reader: typeof readTurnSignal | null): void {
+  turnSignalReader = reader ?? readTurnSignal
 }
 
 export default function activate(orca: OrcaWorkerApi): void {
@@ -167,7 +174,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     focusedWorkspace = await readFocusedWorkspace()
     let fetchFailed = false
     try {
-      liveSessions = await cli.listSessions()
+      liveSessions = (await cli.listSessions()).map((s) => applyTurnSignal(s, turnSignalReader(s.paneKey)))
       lastError = null
     } catch (err) {
       fetchFailed = true

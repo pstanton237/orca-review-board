@@ -29,6 +29,8 @@ export interface StoredSessionRecord {
   /** Prompt hash recognized as an agent-launched delegation (survives restarts/transcript scrolling until prompt changes). */
   agentDelegatedPromptHash?: string | null
   manualReopenAt?: number | null
+  /** Bucket held before the current `working` stretch, restored when that turn turns out to be a quiet notice turn. */
+  preWork?: Pick<StoredSessionRecord, 'bucket' | 'reviewSinceAt' | 'completedAt'> | null
   lastSeenAt: number
 }
 
@@ -422,6 +424,9 @@ export function reconcileSessions(
         waitingChildrenBaseUpdatedAt: waitingOnly ? s.updatedAt : null,
         waitingChildrenBaseReplyHash: waitingOnly ? replyHash : null,
         childrenClearedAt: null,
+        preWork: old && old.bucket !== 'working'
+          ? { bucket: old.bucket, reviewSinceAt: old.reviewSinceAt, completedAt: old.completedAt }
+          : (old?.preWork ?? null),
         ...promptMeta,
         lastSeenAt: options.now
       }
@@ -430,6 +435,28 @@ export function reconcileSessions(
     }
 
     // From here on: s.rawState === 'done' AND activeChildren === 0.
+
+    // Rule Q: a turn that only answered a background notice keeps the bucket it had before that turn.
+    const quietBase = s.quietTurn && old ? (old.bucket === 'working' ? old.preWork : old) : null
+    if (old && quietBase) {
+      const done = quietBase.bucket === 'done'
+      nextRecords[s.id] = {
+        ...old,
+        bucket: quietBase.bucket,
+        lastRawState: 'done',
+        lastUpdatedAt: s.updatedAt,
+        lastReplyHash: replyHash,
+        reviewSinceAt: quietBase.reviewSinceAt,
+        completedAt: quietBase.completedAt,
+        completedTurnAt: done ? s.updatedAt : old.completedTurnAt,
+        completedReplyHash: done ? replyHash : old.completedReplyHash,
+        ...clearPendingFields(),
+        preWork: null,
+        ...promptMeta,
+        lastSeenAt: options.now
+      }
+      continue
+    }
 
     // Rule C: Subordinate worker or Bot/upstream-delegated reply turn -> reviewed by its Bot/coordinator, not user queue.
     if (isAgentReviewedTurn(s, humanPromptAt, pendingHumanTurn, manualReopenAt, Boolean(agentDelegatedPromptHash))) {
