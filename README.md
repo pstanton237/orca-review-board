@@ -11,7 +11,7 @@ When you run 5 to 10 agent conversations and orchestrated child tasks in Orca at
 1. **Three states; opening a card does not clear it**
    - **In progress**: running, or waiting for downstream child tasks to finish.
    - **Needs review**: entered when the assistant finishes replying, or is blocked on a permission or decision (pinned in red as "Needs decision"). The card stays until you reply or click "Mark done", no matter how often you open it or restart Orca.
-   - **Done**: archived after "Mark done". Hidden by default; turn it on in the plugin settings to view or move cards back to review.
+   - **Done**: archived after "Mark done" into a separate collapsible Done section, where you can move cards back to review. The plugin settings can hide it.
 2. **Understands Orca multi-level orchestration: whoever delegated reviews**
    - Parses `orca_session_id:`, `bot:`, `run:`, `structworker_`, `dispatch:` and `agent launch` delegation.
    - Child sessions dispatched by a bot or coordinator, which report back upstream, are reviewed by that upstream coordinator instead of filling your queue.
@@ -45,7 +45,7 @@ Runs entirely locally: no external network requests, no third-party APIs, no con
 ## Settings
 
 - **Default workspace scope**: all workspaces, or follow the current workspace.
-- **Show the "Done" section**: off by default; shows a collapsible Done list at the bottom.
+- **Show the "Done" section**: on by default; shows a collapsible Done list at the bottom.
 - **Show the assistant's last reply preview**: preview the reply on "Needs review" cards.
 - **Desktop notification when review is ready**: off by default.
 - **Ignored workspace names**: comma-separated workspace names to skip.

@@ -75,7 +75,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       const scope: WorkspaceScopeSetting = all.workspaceScope === 'focused' ? 'focused' : 'all'
       return {
         workspaceScope: scope,
-        showCompleted: all.showCompleted === true,
+        showCompleted: all.showCompleted !== false,
         showLastReply: all.showLastReply !== false,
         notifyOnReviewReady: all.notifyOnReviewReady === true,
         seedExistingDoneOnFirstRun: all.seedExistingDoneOnFirstRun !== false,
@@ -84,7 +84,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     } catch {
       return {
         workspaceScope: 'all',
-        showCompleted: false,
+        showCompleted: true,
         showLastReply: true,
         notifyOnReviewReady: false,
         seedExistingDoneOnFirstRun: true,

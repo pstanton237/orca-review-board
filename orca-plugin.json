@@ -3,7 +3,7 @@
   "id": "review-board",
   "name": "Review Board",
   "version": "0.1.0",
-  "description": "Keeps conversations the assistant has replied to in a 'Needs review' state until you reply or mark them done. Filter by workspace, quick reply, status bar badge; the Done section is hidden by default.",
+  "description": "Keeps conversations the assistant has replied to in a 'Needs review' state until you reply or mark them done. Filter by workspace, quick reply, status bar badge; marked-done conversations collect in a separate Done section.",
   "license": "MIT",
   "repository": "https://github.com/ahang008/orca-review-board",
   "engines": {
@@ -76,9 +76,9 @@
       {
         "key": "showCompleted",
         "title": "Show the 'Done' section",
-        "description": "Done conversations are hidden by default, leaving only 'Needs review' and 'In progress'. When on, a collapsible Done list appears at the bottom of the panel.",
+        "description": "When on, conversations you marked done appear in a collapsible Done section at the bottom of the panel.",
         "type": "boolean",
-        "default": false
+        "default": true
       },
       {
         "key": "showLastReply",

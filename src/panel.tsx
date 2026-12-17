@@ -1,6 +1,6 @@
 // Orca right-sidebar Review Board panel (Chinese, high information scent).
 // Primary view shows ONLY"Needs review" and "In progress".
-// "Done" is hidden by default and only shown when enabled in plugin settings.
+// "Done" shows as its own collapsible section; plugin settings can hide it.
 import {
   atom,
   Badge,
